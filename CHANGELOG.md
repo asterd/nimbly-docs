@@ -1,4 +1,22 @@
 # Changelog
+## 0.0.12
+- `archify-embed` **inline mode**: `archify-mode="inline"` on `<nimbly-docs>`
+  fetches each validated diagram with the page's `fetch` and shows it through
+  `srcdoc` in the same sandbox (no `allow-same-origin`). For hosts that cannot
+  serve the diagrams folder as navigable URLs, such as app shells, extensions
+  and apps inside Jira or Confluence.
+  - A preamble stands in for `?theme=` and `?embed=1`, and gives the frame an
+    in-memory storage.
+  - Drill-down links are sent to the plugin, validated against `archify-base`
+    and loaded in the same frame; **Back to start** returns to the first diagram.
+  - **Download** replaces **Open full page**, which needs a real URL.
+  - Files load when the figure nears the viewport and are cached, so a theme
+    switch or **Expand** does not fetch them again.
+  - The host page's CSP must allow inline scripts and styles; the default
+    mode is unchanged.
+- New built-in theme **`cobalt`**, inspired by the Atlassian Design System:
+  blue brand, 14px UI type, square chrome, light and dark. Fits pages embedded
+  in Jira and Confluence.
 ## 0.0.11
 - `archify-embed`: after a link inside a diagram opens another one in the same
   frame, the bar shows **Back to start**. Archify hides its own back control in

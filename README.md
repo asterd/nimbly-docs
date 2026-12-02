@@ -38,9 +38,9 @@ The primary design boundary is intentional: **manifests describe documentation; 
 - **Search**: local progressive index; `Cmd/Ctrl+K` dialog; title/heading/full-text scoring; no server or third-party service.
 - **Responsive navigation**: collapsible sidebar, session-scoped expansion state, modal mobile drawer and contextual TOC.
 - **Accessibility**: semantic landmarks, skip link, visible focus, live page announcements, keyboard search/drawer controls and reduced-motion support.
-- **Themes**: the default **Nimbly Classic** (`nimbly`), designed for readability on any device; `nimbus`, `midnight`, `paper`, `sabbia`; and `material`, `stellar` and `evergreen`, inspired by Material for MkDocs, Starlight and the Docusaurus classic theme. Every theme has light and dark variants. Token-only custom themes can also restyle the header, sidebar and type ("skin" tokens).
+- **Themes**: the default **Nimbly Classic** (`nimbly`), designed for readability on any device; `nimbus`, `midnight`, `paper`, `sabbia`; and `material`, `stellar`, `evergreen` and `cobalt`, inspired by Material for MkDocs, Starlight, the Docusaurus classic theme and the Atlassian Design System. Every theme has light and dark variants. Token-only custom themes can also restyle the header, sidebar and type ("skin" tokens).
 - **Optional diagrams**: opt-in Mermaid rendering (`mermaid="on"`), lazy-loaded only when a page contains a diagram, in strict security mode.
-- **Optional Archify diagrams** (plugin, 0.0.10): interactive architecture maps, sequences and database schemas generated from your code, framed in a sandbox that follows the page theme. A separate ~2.5 KB file; the core is unchanged.
+- **Optional Archify diagrams** (plugin, 0.0.10): interactive architecture maps, sequences and database schemas generated from your code, framed in a sandbox that follows the page theme. A separate ~4.5 KB file; the core is unchanged.
 - **Header links**: manifest-declared GitHub / LinkedIn / external links rendered as icons, left of the appearance toggle.
 - **Integrated API reference**: OpenAPI 3.x and Swagger 2.0 descriptions (JSON or YAML, local or remote) rendered read-only inside the docs, as any sidebar page (`api`) or as the pinned sidebar link (`apiReference.spec`). Operations are grouped by tag, bodies render lazily on open, with schema trees, generated examples and an endpoint filter. External entries (`link`) are supported too.
 - **Image viewer**: content images, image links and diagrams open in a full-screen, mobile-ready carousel with swipe, pinch/double-tap/wheel zoom and pan, instead of a new page.
@@ -182,7 +182,7 @@ It produces `index.html`, `index.json` (convention-based sources), `manifest.sch
 | `manifest` | `./index.json` | Relative or absolute HTTP(S) manifest URL. Do not supply it from an untrusted query parameter. |
 | `title` | manifest title, then `Nimbly Docs` | Optional application name for the header brand. |
 | `logo` | built-in book glyph | Optional relative or absolute logo URL; a failed image falls back to the built-in glyph. |
-| `theme` | manifest theme, then `nimbly` | Theme: `nimbly`, `nimbus`, `midnight`, `paper`, `sabbia`, `material`, `stellar`, `evergreen`, or a manifest custom theme. Legacy `light`/`dark`/`auto` values remain accepted as appearance aliases. |
+| `theme` | manifest theme, then `nimbly` | Theme: `nimbly`, `nimbus`, `midnight`, `paper`, `sabbia`, `material`, `stellar`, `evergreen`, `cobalt`, or a manifest custom theme. Legacy `light`/`dark`/`auto` values remain accepted as appearance aliases. |
 | `appearance` | `auto` | `light`, `dark`, or `auto`. It controls only the colour-scheme, never changes the selected palette. |
 | `locale` | manifest `language` | UI locale hint; content remains authored Markdown. |
 | `router` | `hash` | `hash` only in v1. |
@@ -390,6 +390,7 @@ npx nimbly-docs-version 1.x --docs docs --label "v1.x"
 | `material` | Coloured app bar, Roboto stack, light headings. Inspired by Material for MkDocs. |
 | `stellar` | Violet accent, filled active navigation item, dark-first. Inspired by Starlight (Astro). |
 | `evergreen` | White navbar, green brand, quiet chrome. Inspired by the Docusaurus classic theme. |
+| `cobalt` | Blue brand, 14px UI type, square chrome. Inspired by the Atlassian Design System; fits pages embedded in Jira and Confluence. |
 
 The "inspired by" themes are recreated with Nimbly tokens; they copy no code, fonts or brand assets and load no remote fonts. The full token list, including the skin tokens (`font-size`, `line-height`, `heading-weight`, `header-*`, `sidebar-bg`, `nav-active-*`), is in the live docs' *Themes* page.
 
@@ -574,7 +575,7 @@ Mermaid rendering is opt-in and lazy. Enable it with `mermaid="on"`; the library
 [Runtime architecture](../diagrams/app.html "archify ratio=1080:640")
 ```
 
-Without the plugin the line is an ordinary link. The frame is sandboxed without `allow-same-origin`, only same-origin `.html` files under `archify-base` are accepted, and the light/dark scheme follows the page. The plugin is a separate release file (`archify-embed.<version>.<hash>.min.js`, ~2.5 KB gzip) and is not part of the size-budgeted core. `nimbly-docs-init --archify` scaffolds a project that is already wired. The docs page *Archify diagrams* covers installation, generating maps from a repository, evidence, themes, CSP and CI.
+Without the plugin the line is an ordinary link. The frame is sandboxed without `allow-same-origin`, only same-origin `.html` files under `archify-base` are accepted, and the light/dark scheme follows the page. The plugin is a separate release file (`archify-embed.<version>.<hash>.min.js`, ~4.5 KB gzip) and is not part of the size-budgeted core. Hosts that cannot serve the folder as URLs (an app shell that feeds pages through `fetch`, an app inside Jira or Confluence) add `archify-mode="inline"`: the file is fetched and shown through `srcdoc` in the same sandbox. `nimbly-docs-init --archify` scaffolds a project that is already wired. The docs page *Archify diagrams* covers installation, generating maps from a repository, evidence, themes, CSP and CI.
 
 ## Technical details
 

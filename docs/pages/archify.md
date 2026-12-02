@@ -9,7 +9,7 @@ Both diagrams below are generated from JSON files in this repository and embedde
 [What happens when a page opens](../diagrams/nimbly-page-load.html "archify ratio=1085:603")
 
 :::note Why a plugin and not a feature?
-A diagram file contains a script, and Nimbly never runs code that comes from content. Instead of loosening the sanitizer, the plugin does one narrow thing: it frames a file you published yourself, in an isolated sandbox. It is a separate ~2.5 KB file. The core bundle does not change and does not import it.
+A diagram file contains a script, and Nimbly never runs code that comes from content. Instead of loosening the sanitizer, the plugin does one narrow thing: it frames a file you published yourself, in an isolated sandbox. It is a separate ~4.5 KB file. The core bundle does not change and does not import it.
 :::
 
 ## How it fits together
@@ -57,7 +57,7 @@ Pin the files with Subresource Integrity when they come from a CDN: every releas
 
 ```html
 <script type="module"
-  src="https://asterd.github.io/nimbly-docs/cdn/archify-embed.0.0.11.min.js"
+  src="https://asterd.github.io/nimbly-docs/cdn/archify-embed.0.0.12.min.js"
   integrity="sha384-…"
   crossorigin="anonymous"></script>
 ```
@@ -242,6 +242,30 @@ What the plugin cannot change is the diagram's own style, because Archify fixes 
 
 Use one preset per site. The style switcher is only in the expanded view and on **Open full page**; it changes the look for that session, not the file.
 
+## Inline mode
+
+Some hosts cannot give each diagram a URL that a frame can open: an app shell that feeds pages to Nimbly through `fetch`, a single-file bundle, a browser extension, an app inside Jira or Confluence. For them, add `archify-mode="inline"`:
+
+```html title="index.html"
+<nimbly-docs manifest="./docs.json" archify-base="./diagrams/" archify-mode="inline"></nimbly-docs>
+```
+
+The link is validated exactly as before. The plugin then **fetches** the file with the page's `fetch` (so anything that serves your Markdown also serves the diagrams) and gives it to the same sandboxed frame through `srcdoc`. A short script runs before Archify's own and gives the document what the URL would have given it:
+
+| By URL | Inline |
+| --- | --- |
+| `?theme=light\|dark` | `prefers-color-scheme` answers with the page scheme |
+| `?embed=1` | The `data-embed` flag Archify sets itself |
+| `localStorage` | An in-memory store for that frame |
+| Drill-down link to another diagram | Sent to the plugin, validated against `archify-base`, then loaded in the same frame |
+| **Open full page** | **Download** saves the `.html` file |
+
+Files are fetched when the figure comes near the viewport and kept in a small cache, so switching theme or expanding does not fetch them again.
+
+:::warning The host page's CSP applies
+A `srcdoc` document inherits the policy of the page that frames it. The host must allow `script-src 'unsafe-inline'`, `style-src 'unsafe-inline'`, `img-src data: blob:` and `font-src data:`. Use inline mode only on hosts where that is acceptable, and keep the default mode everywhere else.
+:::
+
 ## Security model
 
 :::warning This is the only place where Nimbly shows content that runs a script
@@ -252,6 +276,7 @@ Read this section before you enable it.
 - **Allow-list.** Only same-origin `.html` files whose path starts with `archify-base` are framed. Absolute URLs, other origins, credentials and `..` are rejected.
 - **Sandbox.** `sandbox="allow-scripts allow-downloads allow-popups"`, deliberately without `allow-same-origin`. The diagram runs in an opaque origin: it cannot read the host page, cookies, storage or other frames, and the host cannot read it.
 - **Rebuilt URL.** The frame URL is rebuilt from the validated path plus `embed=1` and `theme`. Query strings from Markdown are discarded.
+- **Inline mode keeps the sandbox.** The fetched file runs in the same opaque-origin frame. A drill-down request is accepted only from one of the plugin's frames and only for a file under `archify-base`.
 - **No network.** An Archify file makes no requests; fonts and the viewer are inlined.
 - **Trusted files only.** The files are produced by you, from your sources. Do not let untrusted people write to the diagrams folder.
 
@@ -314,7 +339,8 @@ Treat the JSON as source code. In CI, rebuild only what changed and fail if the 
 | Symptom | Likely cause |
 | --- | --- |
 | It is still a plain link | The host has no `archify-base`; the plugin script did not load; the link does not end in `.html`; the file is outside `archify-base`; or the title does not start with `archify` |
-| Blank frame | `X-Frame-Options: DENY` or a CSP that forbids framing or inline scripts for the diagrams folder |
+| Blank frame | `X-Frame-Options: DENY` or a CSP that forbids framing or inline scripts for the diagrams folder. In inline mode, the host page's own CSP must allow inline scripts and styles |
+| "The diagram could not be loaded" (inline mode) | The page's `fetch` could not read the file: check the path and that whatever serves the Markdown also serves `archify-base` |
 | Wrong colours after switching theme | The frame is reloaded on change. If it keeps the old scheme, check that the file loads without `localStorage` errors in the console |
 | Frame is too tall or too short | Recompute `ratio` from the file's `viewBox`, or give a `height` |
 | Copy to clipboard does nothing in the viewer | The sandbox does not grant clipboard access. Use the download options of the export menu instead |
@@ -325,8 +351,9 @@ Treat the JSON as source code. In CI, rebuild only what changed and fail if the 
 | Item | Value |
 | --- | --- |
 | Host attribute | `archify-base`: folder of approved diagrams, relative to the page |
+| Host attribute | `archify-mode`: `frame` (default) or `inline` (fetched and shown through `srcdoc`) |
 | Link title | `archify [ratio=W:H] [height=px]` |
-| Frame parameters | `embed=1`, `theme=light\|dark` (set by the plugin) |
-| Plugin file | `archify-embed.<version>.<hash>.min.js`, about 2.5 KB gzip, separate from the core |
+| Frame parameters | `embed=1`, `theme=light\|dark` (set by the plugin; inline mode uses a preamble instead) |
+| Plugin file | `archify-embed.<version>.<hash>.min.js`, about 4.5 KB gzip, separate from the core |
 | Registration | Automatic on load. Manual: `NimblyDocsElement.use(archifyEmbed)` |
 | Browsers | Current Chromium, Firefox and Safari |

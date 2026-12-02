@@ -20,6 +20,15 @@
  *    read the host page, its storage or its cookies;
  *  - the frame URL is rebuilt from validated parts (embed + theme parameters).
  *
+ * Inline mode (`archify-mode="inline"` on <nimbly-docs>) is for hosts that cannot
+ * serve the diagram folder as navigable URLs (an app shell that feeds pages
+ * through `fetch`, a single-file bundle, an extension...). The plugin validates
+ * the link exactly as above, fetches the file and hands it to the SAME sandboxed
+ * frame through `srcdoc`. A short preamble gives the document what the URL would
+ * have given it: the colour scheme, the embed flag, an in-memory storage (the
+ * opaque origin has none) and drill-down links routed back to the plugin, which
+ * validates them again before loading the next diagram.
+ *
  * This file is a separate build artifact. The core bundle does not import it.
  */
 import type { NimblyPlugin } from "../types.js";
@@ -89,9 +98,86 @@ export function standaloneUrl(url: URL, scheme: "light" | "dark"): string {
   return out.href;
 }
 
+/** How diagrams reach the frame: by URL (default) or as fetched text through `srcdoc`. */
+export type ArchifyMode = "frame" | "inline";
+
+export function parseMode(value: string | null | undefined): ArchifyMode {
+  return (value ?? "").trim().toLowerCase() === "inline" ? "inline" : "frame";
+}
+
+/** Message a diagram in inline mode posts to ask for another diagram. */
+export const NAVIGATE = "nimbly-archify:navigate";
+
+const escapeAttr = (v: string): string => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+/**
+ * Script that runs before Archify's own scripts in an inline document. It stands
+ * in for `?theme=` (prefers-color-scheme answers with the host scheme and no
+ * stored preference exists), for `?embed=1` (the attribute Archify sets itself)
+ * and turns relative `.html` links into a request to the plugin.
+ */
+export function inlinePreamble(scheme: "light" | "dark", embed: boolean): string {
+  const js = `(function(){try{var t=${JSON.stringify(scheme)};var mm=window.matchMedia?window.matchMedia.bind(window):null;` +
+    `var fake=function(q,m){return{matches:m,media:q,onchange:null,addListener:function(){},removeListener:function(){},addEventListener:function(){},removeEventListener:function(){},dispatchEvent:function(){return false}}};` +
+    `window.matchMedia=function(q){q=String(q);if(/prefers-color-scheme/.test(q))return fake(q,/light/.test(q)?t==="light":/dark/.test(q)?t==="dark":false);return mm?mm(q):fake(q,false)};` +
+    `var s={};var mem={getItem:function(k){return Object.prototype.hasOwnProperty.call(s,k)?s[k]:null},setItem:function(k,v){s[String(k)]=String(v)},removeItem:function(k){delete s[k]},clear:function(){s={}},key:function(i){return Object.keys(s)[i]||null},get length(){return Object.keys(s).length}};` +
+    `try{Object.defineProperty(window,"localStorage",{configurable:true,value:mem})}catch(e){}` +
+    `var d=document.documentElement;d.setAttribute("data-theme",t);${embed ? 'd.setAttribute("data-embed","true");' : ""}` +
+    `document.addEventListener("click",function(e){var n=e.target;var a=n&&n.closest?n.closest("a[href]"):null;if(!a)return;` +
+    `var h=a.getAttribute("href")||"";if(!h||h.charAt(0)==="#"||a.getAttribute("target")==="_blank"||a.hasAttribute("download")||/^[a-z][a-z0-9+.-]*:/i.test(h)||!/\\.html(?:[?#]|$)/i.test(h))return;` +
+    `e.preventDefault();e.stopImmediatePropagation();try{parent.postMessage({type:${JSON.stringify(NAVIGATE)},href:new URL(h,document.baseURI).href},"*")}catch(x){}},true)` +
+    `}catch(e){}})();`;
+  return `<script>${js}</script>`;
+}
+
+/**
+ * The diagram document for `srcdoc`: preamble and `<base>` first in <head>, so
+ * the preamble runs before any Archify script and relative links resolve
+ * against the file's real address.
+ */
+export function inlineDocument(html: string, opts: { scheme: "light" | "dark"; embed: boolean; baseHref: string }): string {
+  const inject = `<base href="${escapeAttr(opts.baseHref)}">` + inlinePreamble(opts.scheme, opts.embed);
+  const head = /<head(?:\s[^>]*)?>/i.exec(html);
+  if (head) return html.slice(0, head.index + head[0].length) + inject + html.slice(head.index + head[0].length);
+  const root = /<html(?:\s[^>]*)?>/i.exec(html);
+  if (root) return html.slice(0, root.index + root[0].length) + "<head>" + inject + "</head>" + html.slice(root.index + root[0].length);
+  return "<!doctype html><head>" + inject + "</head>" + html;
+}
+
+/** A plain message document shown while loading or when a file cannot be read. */
+export function messageDocument(text: string, scheme: "light" | "dark"): string {
+  const safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<!doctype html><html data-theme="${scheme}"><head><meta charset="utf-8"><meta name="color-scheme" content="${scheme}"></head>` +
+    `<body style="margin:0;display:grid;place-items:center;min-height:100vh;font:14px system-ui,sans-serif;opacity:.7">${safe}</body></html>`;
+}
+
+/** The file name a downloaded copy gets. */
+export function downloadName(url: URL): string {
+  const last = decodeURIComponent(url.pathname.split("/").pop() || "diagram.html");
+  return last.replace(/[^\w.-]+/g, "-") || "diagram.html";
+}
+
+const cache = new Map<string, Promise<string>>();
+const CACHE_SIZE = 8;
+
+function fetchDiagram(url: URL): Promise<string> {
+  const key = url.origin + url.pathname;
+  let hit = cache.get(key);
+  if (!hit) {
+    hit = fetch(key, { credentials: "same-origin" }).then(async (res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.text();
+    });
+    hit.catch(() => cache.delete(key));
+    cache.set(key, hit);
+    if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value as string);
+  }
+  return hit;
+}
+
 const STRINGS = {
-  en: { expand: "Expand", collapse: "Close", open: "Open full page", frame: "Interactive diagram", start: "Back to start" },
-  it: { expand: "Espandi", collapse: "Chiudi", open: "Apri a pagina intera", frame: "Diagramma interattivo", start: "Torna all'inizio" },
+  en: { expand: "Expand", collapse: "Close", open: "Open full page", frame: "Interactive diagram", start: "Back to start", download: "Download", loading: "Loading diagram…", failed: "The diagram could not be loaded" },
+  it: { expand: "Espandi", collapse: "Chiudi", open: "Apri a pagina intera", frame: "Diagramma interattivo", start: "Torna all'inizio", download: "Scarica", loading: "Caricamento del diagramma…", failed: "Impossibile caricare il diagramma" },
 };
 
 function strings(host: Element | null): typeof STRINGS.en {
@@ -114,22 +200,39 @@ function style(el: HTMLElement, props: Record<string, string>): void {
   for (const [k, v] of Object.entries(props)) el.style.setProperty(k, v);
 }
 
-interface Live { frame: HTMLIFrameElement; url: URL; expanded: boolean; set(address: string): void }
+interface Live { frame: HTMLIFrameElement; expanded: boolean; inline: boolean; render(): void; navigate(url: URL): void }
 const live = new Set<Live>();
 let watching: Element | null = null;
+let listening = false;
 
-/** Re-point framed diagrams when the reader switches between light and dark. */
+/** Re-render framed diagrams when the reader switches between light and dark. */
 function watchScheme(host: HTMLElement): void {
   if (watching === host) return;
   watching = host;
   new MutationObserver(() => {
-    const scheme = currentScheme(host);
     for (const item of Array.from(live)) {
       if (!item.frame.isConnected) { live.delete(item); continue; }
-      const next = item.expanded ? standaloneUrl(item.url, scheme) : frameUrl(item.url, scheme);
-      if (item.frame.src !== next) item.set(next);
+      item.render();
     }
   }).observe(host, { attributes: true, attributeFilter: ["data-scheme"] });
+}
+
+/**
+ * Inline diagrams ask for another diagram with a message. The sender must be one
+ * of our frames, and the address is validated against `archify-base` again.
+ */
+function listenForNavigation(): void {
+  if (listening) return;
+  listening = true;
+  window.addEventListener("message", (e: MessageEvent) => {
+    const data = e.data as { type?: unknown; href?: unknown } | null;
+    if (!data || data.type !== NAVIGATE || typeof data.href !== "string") return;
+    const item = Array.from(live).find((i) => i.inline && i.frame.contentWindow === e.source);
+    const base = currentHost()?.getAttribute("archify-base");
+    if (!item || !base) return;
+    const next = resolveEmbedUrl(data.href, base, { href: document.baseURI, origin: location.origin });
+    if (next) item.navigate(next);
+  });
 }
 
 /** Normal (in-column) and expanded (whole viewport) geometry of one embed. */
@@ -151,10 +254,11 @@ function layout(figure: HTMLElement, frame: HTMLElement, spec: ArchifyEmbedSpec,
     : { flex: "none", width: "100%", height: `${spec.height}px`, "aspect-ratio": "auto", "min-height": "0", "max-height": "none" });
 }
 
-function build(anchor: HTMLAnchorElement, url: URL, spec: ArchifyEmbedSpec, host: HTMLElement): HTMLElement {
+function build(anchor: HTMLAnchorElement, first: URL, spec: ArchifyEmbedSpec, host: HTMLElement, mode: ArchifyMode): HTMLElement {
   const t = strings(host);
-  const scheme = currentScheme(host);
   const label = anchor.textContent?.trim() || t.frame;
+  const inline = mode === "inline";
+  let url = first;
 
   const figure = document.createElement("figure");
   figure.className = "nd-archify";
@@ -179,18 +283,38 @@ function build(anchor: HTMLAnchorElement, url: URL, spec: ArchifyEmbedSpec, host
   expand.textContent = t.expand;
   expand.setAttribute("aria-expanded", "false");
 
-  // A link inside a diagram navigates the frame (same-origin file, opaque origin: its address is not
-  // readable). Every `load` we did not cause is such a navigation; offer a way back to the first diagram.
+  // A link inside a diagram navigates the frame (opaque origin: its address is not readable).
+  // Every `load` we did not cause is such a navigation; offer a way back to the first diagram.
   const start = document.createElement("button");
   start.type = "button";
   start.textContent = t.start;
   start.hidden = true;
 
-  const open = document.createElement("a");
-  open.href = standaloneUrl(url, scheme);
-  open.target = "_blank";
-  open.rel = "noopener noreferrer";
-  open.textContent = t.open;
+  // By URL the diagram can open as a page of its own. Inline there is no such
+  // address, so the reader gets the file instead.
+  const open = document.createElement(inline ? "button" : "a");
+  if (open instanceof HTMLAnchorElement) {
+    open.href = standaloneUrl(url, currentScheme(host));
+    open.target = "_blank";
+    open.rel = "noopener noreferrer";
+    open.textContent = t.open;
+  } else {
+    (open as HTMLButtonElement).type = "button";
+    open.textContent = t.download;
+    open.addEventListener("click", () => {
+      void fetchDiagram(url).then((html) => {
+        const href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+        const a = document.createElement("a");
+        a.href = href;
+        a.download = downloadName(url);
+        a.rel = "noopener";
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 1000);
+      }).catch(() => undefined);
+    });
+  }
 
   for (const el of [start, expand, open]) {
     style(el, {
@@ -202,19 +326,54 @@ function build(anchor: HTMLAnchorElement, url: URL, spec: ArchifyEmbedSpec, host
 
   const frame = document.createElement("iframe");
   frame.title = label;
-  frame.loading = "lazy";
+  if (!inline) frame.loading = "lazy";
   frame.referrerPolicy = "no-referrer";
   frame.setAttribute("sandbox", SANDBOX);
   frame.setAttribute("allow", "fullscreen");
   frame.setAttribute("allowfullscreen", "");
-  let own = 1; // loads caused by this code (the first one is the initial address)
-  const item: Live = {
-    frame, url, expanded: false,
-    set(address) { own++; start.hidden = true; frame.src = address; },
-  };
-  frame.addEventListener("load", () => { if (own > 0) own--; else start.hidden = false; });
-  frame.src = frameUrl(url, scheme);
   style(frame, { display: "block", border: "0", background: "var(--dv-color-bg)" });
+
+  // Loads caused by this code. A new assignment cancels the previous one, so one pending load at most.
+  let own = 0;
+  frame.addEventListener("load", () => { if (own > 0) own--; else start.hidden = false; });
+  const show = (assign: () => void): void => { own = 1; assign(); };
+
+  let shown = "";
+  let ticket = 0;
+  const item: Live = {
+    frame, expanded: false, inline,
+    render() {
+      const scheme = currentScheme(host);
+      start.hidden = url.href === first.href;
+      if (open instanceof HTMLAnchorElement) open.href = standaloneUrl(url, scheme);
+      if (!inline) {
+        const next = item.expanded ? standaloneUrl(url, scheme) : frameUrl(url, scheme);
+        if (next !== shown) { shown = next; show(() => { frame.src = next; }); }
+        return;
+      }
+      const key = `${url.href}|${scheme}|${item.expanded}`;
+      if (key === shown) return;
+      shown = key;
+      const mine = ++ticket;
+      const target = url;
+      if (!frame.srcdoc) show(() => { frame.srcdoc = messageDocument(t.loading, scheme); });
+      fetchDiagram(target).then(
+        (html) => {
+          if (mine !== ticket) return;
+          show(() => { frame.srcdoc = inlineDocument(html, { scheme, embed: !item.expanded, baseHref: target.href }); });
+        },
+        () => {
+          if (mine !== ticket) return;
+          shown = "";
+          show(() => { frame.srcdoc = messageDocument(t.failed, scheme); });
+        },
+      );
+    },
+    navigate(next) {
+      url = next;
+      item.render();
+    },
+  };
 
   layout(figure, frame, spec, false);
 
@@ -229,8 +388,7 @@ function build(anchor: HTMLAnchorElement, url: URL, spec: ArchifyEmbedSpec, host
     expand.textContent = on ? t.collapse : t.expand;
     layout(figure, frame, spec, on);
     item.expanded = on;
-    const scheme = currentScheme(host);
-    item.set(on ? standaloneUrl(url, scheme) : frameUrl(url, scheme));
+    item.render();
     const root = document.documentElement;
     if (on) {
       overflowBefore = root.style.overflow;
@@ -243,10 +401,20 @@ function build(anchor: HTMLAnchorElement, url: URL, spec: ArchifyEmbedSpec, host
     expand.focus();
   }
   expand.addEventListener("click", () => setExpanded(expand.getAttribute("aria-expanded") !== "true"));
-  start.addEventListener("click", () => item.set(item.expanded ? standaloneUrl(url, currentScheme(host)) : frameUrl(url, currentScheme(host))));
+  start.addEventListener("click", () => { url = first; shown = ""; item.render(); });
 
   figure.append(bar, frame);
   live.add(item);
+  if (inline) listenForNavigation();
+  // Inline documents are fetched when the figure comes near the viewport (what `loading=lazy` does by URL).
+  if (inline && typeof IntersectionObserver !== "undefined") {
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { io.disconnect(); item.render(); }
+    }, { rootMargin: "400px" });
+    io.observe(figure);
+  } else {
+    item.render();
+  }
   return figure;
 }
 
@@ -255,13 +423,14 @@ export function enhance(root: ParentNode): number {
   const host = currentHost();
   const base = host?.getAttribute("archify-base");
   if (!host || !base) return 0; // not opted in: links stay plain links
+  const mode = parseMode(host.getAttribute("archify-mode"));
   let count = 0;
   for (const anchor of Array.from(root.querySelectorAll<HTMLAnchorElement>("a[title]"))) {
     const spec = parseSpec(anchor.getAttribute("title"));
     if (!spec) continue;
     const url = resolveEmbedUrl(anchor.getAttribute("href") ?? "", base, { href: document.baseURI, origin: location.origin });
     if (!url) continue;
-    const figure = build(anchor, url, spec, host);
+    const figure = build(anchor, url, spec, host, mode);
     const parent = anchor.parentElement;
     if (parent?.tagName === "P" && parent.childNodes.length === 1) parent.replaceWith(figure);
     else anchor.replaceWith(figure);

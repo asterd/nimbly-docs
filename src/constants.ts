@@ -12,7 +12,7 @@ export const THEME_STORAGE_KEY = "nimbly-docs:theme";
 export const APPEARANCE_STORAGE_KEY = "nimbly-docs:appearance";
 
 /** Palettes shipped in the bundle. Every palette defines both a light and a dark variant. */
-export const BUILT_IN_THEMES = ["nimbly", "nimbus", "midnight", "paper", "sabbia", "material", "stellar", "evergreen"] as const;
+export const BUILT_IN_THEMES = ["nimbly", "nimbus", "midnight", "paper", "sabbia", "material", "stellar", "evergreen", "cobalt"] as const;
 
 /** The palette used when nothing else is requested or a name is unknown. */
 export const DEFAULT_THEME = "nimbly";

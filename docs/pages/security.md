@@ -25,6 +25,7 @@ The parser escapes raw HTML. The sanitizer then checks the output again and remo
 The sanitizer still removes `iframe` from content, and the manifest still cannot load code. The optional [`archify-embed` plugin](./archify.md) is the one deliberate exception, and it is application-owned: the host page loads it and sets `archify-base`.
 
 - Only same-origin `.html` files inside `archify-base` are framed. Other origins, credentials and path escapes are rejected.
+- With `archify-mode="inline"` the file is fetched and shown through `srcdoc` in the same sandbox. The host page's CSP then needs `'unsafe-inline'` for scripts and styles, so use it only where that is acceptable.
 - The frame is `sandbox="allow-scripts allow-downloads allow-popups"` without `allow-same-origin`, so the diagram cannot read the page, its cookies or its storage.
 - The frame address is rebuilt from the validated path plus `embed` and `theme`; query strings from Markdown are discarded.
 - Serve the diagrams folder with its own `Content-Security-Policy` and `frame-ancestors 'self'`. The host policy only needs `frame-src 'self'`.

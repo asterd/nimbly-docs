@@ -170,7 +170,7 @@ export interface ManifestTheme {
   dark?: ManifestThemeTokens;
 }
 
-export type BuiltInTheme = "nimbly" | "nimbus" | "midnight" | "paper" | "sabbia" | "material" | "stellar" | "evergreen";
+export type BuiltInTheme = "nimbly" | "nimbus" | "midnight" | "paper" | "sabbia" | "material" | "stellar" | "evergreen" | "cobalt";
 
 /** Lifecycle status of a documentation version, used for the selector and banners. */
 export type VersionStatus = "current" | "legacy" | "unreleased";

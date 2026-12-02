@@ -19,8 +19,9 @@ Each theme defines:
 | `material` | Coloured app bar, Roboto, light headings | Material for MkDocs |
 | `stellar` | Dark-first, vivid violet accent, filled active nav item | Starlight (Astro) |
 | `evergreen` | White navbar, green brand, quiet chrome | Docusaurus classic |
+| `cobalt` | Blue brand, 14px UI type, square chrome; at home inside Jira and Confluence | Atlassian Design System |
 
-`material`, `stellar` and `evergreen` imitate the look of those projects using Nimbly tokens. No code, fonts or brand assets are copied, and no web fonts are downloaded. Each theme lists the original font first in a system font stack, so readers who already have it installed (Roboto on Android, for example) will see it.
+`material`, `stellar`, `evergreen` and `cobalt` imitate the look of those projects using Nimbly tokens. No code, fonts or brand assets are copied, and no web fonts are downloaded. Each theme lists the original font first in a system font stack, so readers who already have it installed (Roboto on Android, for example) will see it.
 
 :::tip
 This site has `chooseThemes` enabled. Use the palette button in the header to try each theme.

@@ -215,6 +215,30 @@
 }
 :host([data-theme="evergreen"]) .nd-header, :host([data-theme-base="evergreen"]) .nd-header { box-shadow: 0 1px 2px 0 rgb(0 0 0 / 10%); backdrop-filter: none; }
 :host([data-theme="evergreen"]) .nd-content h2, :host([data-theme-base="evergreen"]) .nd-content h2 { border-bottom: 0; }
+/* Cobalt — inspired by the Atlassian Design System: blue brand, 14px UI type, square chrome. Fits pages embedded in Jira and Confluence. */
+:host([data-theme="cobalt"][data-scheme="light"]), :host([data-theme-base="cobalt"][data-scheme="light"]) {
+  --dv-color-bg: #ffffff; --dv-color-surface: #f7f8f9; --dv-color-surface-raised: #ffffff;
+  --dv-color-text: #172b4d; --dv-color-muted: #44546f; --dv-color-brand: #0c66e4;
+  --dv-color-brand-strong: #0055cc; --dv-color-border: #dcdfe4; --dv-color-code-bg: #f1f2f4;
+  --dv-color-code-text: #172b4d; --dv-color-focus: #388bff; --dv-color-accent: #0c66e4;
+  --dv-nav-active-bg: #e9f2ff; --dv-nav-active-text: #0c66e4;
+}
+:host([data-theme="cobalt"][data-scheme="dark"]), :host([data-theme-base="cobalt"][data-scheme="dark"]) {
+  --dv-color-bg: #1d2125; --dv-color-surface: #22272b; --dv-color-surface-raised: #282e33;
+  --dv-color-text: #b6c2cf; --dv-color-muted: #9fadbc; --dv-color-brand: #579dff;
+  --dv-color-brand-strong: #85b8ff; --dv-color-border: #38414a; --dv-color-code-bg: #161a1d;
+  --dv-color-code-text: #b6c2cf; --dv-color-focus: #85b8ff; --dv-color-accent: #579dff;
+  --dv-nav-active-bg: #1c2b41; --dv-nav-active-text: #579dff;
+}
+:host([data-theme="cobalt"]), :host([data-theme-base="cobalt"]) {
+  --dv-font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu, "Helvetica Neue", sans-serif;
+  --dv-font-mono: ui-monospace, "SF Mono", "Segoe UI Mono", Menlo, Consolas, "Ubuntu Mono", monospace;
+  --dv-font-size: 14px; --dv-line-height: 1.6; --dv-radius: 3px; --dv-heading-weight: 600;
+  --dv-header-bg: var(--dv-color-bg); --dv-sidebar-bg: var(--dv-color-surface);
+  --dv-shadow: 0 1px 1px rgb(9 30 66 / 25%), 0 0 1px rgb(9 30 66 / 31%);
+}
+:host([data-theme="cobalt"]) .nd-header, :host([data-theme-base="cobalt"]) .nd-header { backdrop-filter: none; }
+:host([data-theme="cobalt"]) .nd-content h2, :host([data-theme-base="cobalt"]) .nd-content h2 { border-bottom: 0; }
 * { box-sizing: border-box; }
 button, input, select { font: inherit; }
 button { color: inherit; }
